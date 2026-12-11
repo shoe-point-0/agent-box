@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/shoe-point-0/agent-box/internal/contract"
+	"github.com/shoe-point-0/agent-box/internal/testutil"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -48,7 +49,7 @@ func TestMixedOverrideAndPolicy(t *testing.T) {
 }
 
 func TestMixedRuntimePathEvidence(t *testing.T) {
-	root := t.TempDir()
+	root := testutil.TempDir(t)
 	work := filepath.Join(root, "work")
 	if err := os.Mkdir(work, 0700); err != nil {
 		t.Fatal(err)
