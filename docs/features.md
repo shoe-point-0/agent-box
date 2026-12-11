@@ -47,6 +47,7 @@ A capability is documented here only after its acceptance criteria and verificat
 - [Pre-apply Compose security policy](features/compose-security-policy.md)
 - [Compose lifecycle, exec, logs, and observation](features/compose-runtime.md)
 - [Mounted filesystem verification](features/filesystem-verification.md)
+- [Physical exports and service grants](features/physical-export-projection.md)
 
 ### State, networking, and durability
 

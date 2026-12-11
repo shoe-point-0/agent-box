@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/shoe-point-0/agent-box/internal/contract"
+	"github.com/shoe-point-0/agent-box/internal/mountplan"
 )
 
 // Class is the reconciliation behavior required by a Plan change.
@@ -195,6 +196,13 @@ func Compare(current, desired *contract.Plan, observed Observation) Result {
 	changes = compareRepositories(changes, current.Repositories, desired.Repositories, observed)
 	structuralChange = structuralChange || len(changes) != before
 
+	if !reflect.DeepEqual(current.Mounts, desired.Mounts) {
+		oldMounts, oldErr := mountplan.Project(current.Mounts)
+		newMounts, newErr := mountplan.Project(desired.Mounts)
+		if oldErr != nil || newErr != nil || oldMounts.Mixed || newMounts.Mixed || !reflect.DeepEqual(oldMounts.Exports, newMounts.Exports) {
+			return conflictResult(ReasonInvalidPlan, "mounts", "physical export or mixed service grant changes require a fresh Box")
+		}
+	}
 	if !reflect.DeepEqual(current.Compose, desired.Compose) ||
 		!reflect.DeepEqual(current.WorkspaceService, desired.WorkspaceService) ||
 		!reflect.DeepEqual(current.Mounts, desired.Mounts) ||

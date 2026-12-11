@@ -10,6 +10,7 @@ import (
 
 	"github.com/shoe-point-0/agent-box/internal/compose"
 	"github.com/shoe-point-0/agent-box/internal/lima"
+	"github.com/shoe-point-0/agent-box/internal/mountplan"
 	"github.com/shoe-point-0/agent-box/internal/ownership"
 	"github.com/shoe-point-0/agent-box/internal/state"
 )
@@ -217,8 +218,12 @@ func validateComposeFoundation(config ComposeConfig, attempt PreparedAttempt, fo
 		worktreeIdentity != foundation.Git.Worktree.WorktreeIdentity {
 		return errors.New("reconcile Compose inputs: Git path identity changed after observation")
 	}
+	exports, err := mountplan.RuntimeExports(attempt.Plan)
+	if err != nil {
+		return err
+	}
 	if !reflect.DeepEqual(foundation.Lima.Spec.RuntimeHost, attempt.Plan.RuntimeHost) ||
-		!reflect.DeepEqual(foundation.Lima.Spec.Mounts, attempt.Plan.Mounts) ||
+		!reflect.DeepEqual(foundation.Lima.Spec.Mounts, exports) ||
 		foundation.Lima.Spec.BoxID != attempt.Plan.BoxID || foundation.Lima.Spec.PlanDigest != attempt.Plan.PlanDigest ||
 		foundation.Lima.Spec.Generation != attempt.Generation || foundation.Lima.Observation.State != lima.Running ||
 		foundation.Lima.Observation.Name != attempt.Plan.RuntimeHost.InstanceName || foundation.Lima.Instance.Name != attempt.Plan.RuntimeHost.InstanceName {

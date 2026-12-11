@@ -126,7 +126,7 @@ func newLimaReconcileFixture(t *testing.T) limaReconcileFixture {
 	plan := contract.Plan{
 		BoxID: "task-a1b2c3d4", PlanDigest: planDigest,
 		RuntimeHost: contract.RuntimeHostPlan{Driver: "lima-vz", InstanceName: "task-a1b2c3d4", CPUMillicores: 2000, MemoryBytes: 4 << 30, DiskBytes: 20 << 30},
-		Mounts:      []contract.MountPlan{{Path: mount, Writable: true}},
+		Mounts:      []contract.MountPlan{{Path: mount, Services: []string{"workspace"}, Writable: true}},
 	}
 	spec := lima.Spec{
 		RuntimeHost: plan.RuntimeHost, Mounts: plan.Mounts, BoxID: plan.BoxID, PlanDigest: plan.PlanDigest, Generation: 1,

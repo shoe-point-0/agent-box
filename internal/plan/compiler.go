@@ -16,6 +16,7 @@ import (
 	"github.com/shoe-point-0/agent-box/internal/contract"
 	"github.com/shoe-point-0/agent-box/internal/identity"
 	"github.com/shoe-point-0/agent-box/internal/manifest"
+	"github.com/shoe-point-0/agent-box/internal/mountplan"
 	"github.com/shoe-point-0/agent-box/internal/repository"
 )
 
@@ -63,6 +64,9 @@ func Compile(input Input) (contract.Plan, []byte, error) {
 
 	composePath := filepath.Join(facts.WorktreePath, include.Path)
 	mounts := compileMounts(input.Workspace, facts)
+	if _, err := mountplan.Project(mounts); err != nil {
+		return contract.Plan{}, nil, fmt.Errorf("compile Plan: invalid mount grants: %w", err)
+	}
 	profiles := canonicalSet(input.Workspace.Spec.Compose.Profiles)
 	name := "abox-" + input.BoxID.String()
 	plan := contract.Plan{

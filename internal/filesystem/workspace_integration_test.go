@@ -117,6 +117,9 @@ func (h localWorkspaceHost) Capture(ctx context.Context, _ lima.Spec, workdir st
 
 func realProbeDocker(t *testing.T) string {
 	t.Helper()
+	if os.Getenv("ABOX_TEST_DOCKER") != "1" {
+		t.Skip("set ABOX_TEST_DOCKER=1 only for an explicitly owned disposable Docker daemon")
+	}
 	docker, err := exec.LookPath("docker")
 	if err != nil {
 		t.Skip("docker is unavailable")

@@ -18,6 +18,7 @@ import (
 
 	"github.com/shoe-point-0/agent-box/internal/atomicfile"
 	"github.com/shoe-point-0/agent-box/internal/contract"
+	"github.com/shoe-point-0/agent-box/internal/mountplan"
 	"github.com/shoe-point-0/agent-box/internal/plan"
 )
 
@@ -242,6 +243,9 @@ func renderRoot(compiled contract.Plan) ([]byte, error) {
 }
 
 func renderOverride(compiled contract.Plan, generation int64, services, volumes []string) ([]byte, error) {
+	if _, err := mountplan.Project(compiled.Mounts); err != nil {
+		return nil, err
+	}
 	known := make(map[string]struct{}, len(services))
 	for _, service := range services {
 		known[service] = struct{}{}

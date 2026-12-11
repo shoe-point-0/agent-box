@@ -188,6 +188,9 @@ func assertLivePolicy(t *testing.T, live inspectedContainer, compiled contract.P
 
 func realCompose(t *testing.T) (string, string) {
 	t.Helper()
+	if os.Getenv("ABOX_TEST_DOCKER") != "1" {
+		t.Skip("set ABOX_TEST_DOCKER=1 only for an explicitly owned disposable Docker daemon")
+	}
 	docker, err := exec.LookPath("docker")
 	if err != nil {
 		t.Skip("docker is unavailable")

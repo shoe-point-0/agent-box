@@ -84,19 +84,7 @@ func verifyReadinessPathIdentity(spec LiveSpec) error {
 		return failure(InvalidObservation, "readiness-paths", "runtime-host path identity changed")
 	}
 
-	composePaths := make([]string, 0, len(spec.Runtime.Plan.Mounts)+len(spec.Runtime.Plan.Compose.Includes)+3)
-	for _, mount := range spec.Runtime.Plan.Mounts {
-		composePaths = append(composePaths, mount.Path)
-	}
-	for _, include := range spec.Runtime.Plan.Compose.Includes {
-		composePaths = append(composePaths, include.Path)
-	}
-	composePaths = append(composePaths,
-		spec.Runtime.Compiled.RootPath,
-		spec.Runtime.Compiled.OverridePath,
-		spec.Runtime.Compiled.ResolvedModelPath,
-	)
-	if err := ownership.VerifyPathSet(composePaths, spec.Runtime.PathEvidence); err != nil {
+	if err := compose.VerifyRuntimePaths(spec.Runtime.Plan, spec.Runtime.Compiled, spec.Runtime.PathEvidence); err != nil {
 		return failure(InvalidObservation, "readiness-paths", "Compose path identity changed")
 	}
 	return nil

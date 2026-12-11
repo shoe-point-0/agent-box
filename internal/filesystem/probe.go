@@ -16,6 +16,7 @@ import (
 
 	"github.com/shoe-point-0/agent-box/internal/compose"
 	"github.com/shoe-point-0/agent-box/internal/contract"
+	"github.com/shoe-point-0/agent-box/internal/mountplan"
 )
 
 const (
@@ -109,11 +110,12 @@ func probeInputs(plan contract.Plan, observed compose.RuntimeObservation) (strin
 		return "", nil, errors.New("workspace container is absent")
 	}
 
-	mounts := make(map[string]contract.MountPlan, len(plan.Mounts))
-	for _, mount := range plan.Mounts {
-		if _, duplicate := mounts[mount.Path]; duplicate {
-			return "", nil, errors.New("mount set contains a duplicate path")
-		}
+	matrix, err := mountplan.Project(plan.Mounts)
+	if err != nil {
+		return "", nil, err
+	}
+	mounts := make(map[string]contract.MountPlan)
+	for _, mount := range matrix.ByService[service] {
 		mounts[mount.Path] = mount
 	}
 	worktrees := make([]string, 0, len(plan.Repositories))
@@ -128,7 +130,7 @@ func probeInputs(plan contract.Plan, observed compose.RuntimeObservation) (strin
 		}
 		seen[path] = struct{}{}
 		mount, exists := mounts[path]
-		if !exists || !mount.Writable || !slices.Contains(mount.Services, service) {
+		if !exists || !mount.Writable {
 			return "", nil, errors.New("worktree is not writable in the workspace service")
 		}
 		worktrees = append(worktrees, path)

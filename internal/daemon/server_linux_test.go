@@ -23,6 +23,7 @@ import (
 	"github.com/shoe-point-0/agent-box/internal/identity"
 	"github.com/shoe-point-0/agent-box/internal/journal"
 	"github.com/shoe-point-0/agent-box/internal/state"
+	"github.com/shoe-point-0/agent-box/internal/testutil"
 )
 
 func TestUnixServerSecurityHandshakeAndLifecycle(t *testing.T) {
@@ -122,7 +123,7 @@ func TestRuntimeRefusesSymlinksAndStaleSocketPaths(t *testing.T) {
 }
 
 func TestPeerListenerRejectsMismatchedKernelUID(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "peer.sock")
+	path := filepath.Join(testutil.TempDir(t), "peer.sock")
 	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
 	if err != nil {
 		t.Fatal(err)
@@ -306,7 +307,7 @@ func TestMutationDigestPreservesLargeJSONIntegerIdentity(t *testing.T) {
 }
 
 func TestRestartedDaemonRefusesUnownedRunningOperation(t *testing.T) {
-	root := t.TempDir()
+	root := testutil.TempDir(t)
 	if err := os.Chmod(root, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -451,7 +452,7 @@ func emptyPlan(context.Context, PlanRequest) (contract.PlanOutput, error) {
 
 func startTestServer(t *testing.T, runner Runner) (*Server, *http.Client, string) {
 	t.Helper()
-	root := t.TempDir()
+	root := testutil.TempDir(t)
 	if err := os.Chmod(root, 0o700); err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/shoe-point-0/agent-box/internal/contract"
+	"github.com/shoe-point-0/agent-box/internal/mountplan"
 )
 
 // PolicyViolation is a stable, field-aware refusal of a normalized Compose
@@ -63,12 +64,21 @@ type expectedBind struct {
 }
 
 func validatePolicy(model []byte, compiled contract.Plan, requirePlanBinds bool) error {
+	matrix, err := mountplan.Project(compiled.Mounts)
+	if err != nil {
+		return fmt.Errorf("validate mount grants: %w", err)
+	}
 	var document policyDocument
 	if err := decodeJSON(model, &document); err != nil {
 		return fmt.Errorf("validate normalized Compose policy: %w", err)
 	}
 
 	serviceNames := make([]string, 0, len(document.Services))
+	for service := range matrix.ByService {
+		if _, ok := document.Services[service]; !ok {
+			return &PolicyViolation{Service: service, Field: "volumes", Reason: "grant references absent service"}
+		}
+	}
 	for name := range document.Services {
 		serviceNames = append(serviceNames, name)
 	}

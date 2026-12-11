@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/shoe-point-0/agent-box/internal/lima"
+	"github.com/shoe-point-0/agent-box/internal/mountplan"
 	"github.com/shoe-point-0/agent-box/internal/ownership"
 	"github.com/shoe-point-0/agent-box/internal/state"
 	"github.com/shoe-point-0/agent-box/internal/toolchain"
@@ -154,12 +155,16 @@ func ReconcileLima(ctx context.Context, config LimaConfig, attempt PreparedAttem
 }
 
 func validateLimaAttempt(config LimaConfig, attempt PreparedAttempt, generated GeneratedPlanResult) error {
+	exports, err := mountplan.RuntimeExports(attempt.Plan)
+	if err != nil {
+		return err
+	}
 	if attempt.Operation.ID == "" || attempt.Operation.BoxID == "" || attempt.Plan.BoxID != attempt.Operation.BoxID ||
 		attempt.Generation < 1 || attempt.LimaConfigPath != filepath.Join(attempt.BoxRoot, "lima.yaml") ||
 		config.Artifact.Component != toolchain.Lima || config.Artifact.Version != lima.SupportedVersion ||
 		config.Spec.BoxID != attempt.Plan.BoxID || config.Spec.PlanDigest != attempt.Plan.PlanDigest ||
 		config.Spec.Generation != attempt.Generation || !reflect.DeepEqual(config.Spec.RuntimeHost, attempt.Plan.RuntimeHost) ||
-		!reflect.DeepEqual(config.Spec.Mounts, attempt.Plan.Mounts) || generated.BoxRoot.BoxID != attempt.Plan.BoxID ||
+		!reflect.DeepEqual(config.Spec.Mounts, exports) || generated.BoxRoot.BoxID != attempt.Plan.BoxID ||
 		generated.BoxRoot.Root.CanonicalPath != attempt.BoxRoot {
 		return errors.New("reconcile Lima: prepared attempt identity is incomplete")
 	}

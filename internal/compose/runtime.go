@@ -17,6 +17,7 @@ import (
 
 	"github.com/shoe-point-0/agent-box/internal/contract"
 	"github.com/shoe-point-0/agent-box/internal/lima"
+	"github.com/shoe-point-0/agent-box/internal/mountplan"
 	"github.com/shoe-point-0/agent-box/internal/ownership"
 	"github.com/shoe-point-0/agent-box/internal/plan"
 	"github.com/shoe-point-0/agent-box/internal/process"
@@ -88,7 +89,20 @@ type RuntimeSpec struct {
 // RecordRuntimePaths captures the complete Machine path set consumed by a
 // Compose apply: declared binds, repository inputs, and generated files.
 func RecordRuntimePaths(compiled contract.Plan, generated Result) (ownership.PathSetRecord, error) {
-	return ownership.RecordPathSet(runtimePaths(compiled, generated))
+	paths, err := runtimePaths(compiled, generated)
+	if err != nil {
+		return ownership.PathSetRecord{}, err
+	}
+	return ownership.RecordPathSet(paths)
+}
+
+// VerifyRuntimePaths rechecks exact physical membership and ancestor identity.
+func VerifyRuntimePaths(compiled contract.Plan, generated Result, evidence ownership.PathSetRecord) error {
+	paths, err := runtimePaths(compiled, generated)
+	if err != nil {
+		return err
+	}
+	return ownership.VerifyPathSet(paths, evidence)
 }
 
 type PortBinding struct {
@@ -384,7 +398,7 @@ func validateRuntimeSpec(spec RuntimeSpec) error {
 	if spec.Compiled.ProjectName != spec.Plan.Compose.ProjectName || len(spec.Compiled.ResolvedModel) == 0 || spec.Compiled.ResolvedModelDigest == "" {
 		return errors.New("compiler evidence is incomplete or has inconsistent identity")
 	}
-	if err := ownership.VerifyPathSet(runtimePaths(spec.Plan, spec.Compiled), spec.PathEvidence); err != nil {
+	if err := VerifyRuntimePaths(spec.Plan, spec.Compiled, spec.PathEvidence); err != nil {
 		return fmt.Errorf("runtime path evidence: %w", err)
 	}
 	if filepath.Dir(spec.Compiled.RootPath) != spec.Workdir || filepath.Dir(spec.Compiled.OverridePath) != spec.Workdir || filepath.Dir(spec.Compiled.ResolvedModelPath) != spec.Workdir {
@@ -409,15 +423,19 @@ func validateRuntimeSpec(spec RuntimeSpec) error {
 	return nil
 }
 
-func runtimePaths(compiled contract.Plan, generated Result) []string {
-	paths := make([]string, 0, len(compiled.Mounts)+len(compiled.Compose.Includes)+3)
-	for _, mount := range compiled.Mounts {
+func runtimePaths(compiled contract.Plan, generated Result) ([]string, error) {
+	matrix, err := mountplan.Project(compiled.Mounts)
+	if err != nil {
+		return nil, err
+	}
+	paths := make([]string, 0, len(matrix.Exports)+len(compiled.Compose.Includes)+3)
+	for _, mount := range matrix.Exports {
 		paths = append(paths, mount.Path)
 	}
 	for _, include := range compiled.Compose.Includes {
 		paths = append(paths, include.Path)
 	}
-	return append(paths, generated.RootPath, generated.OverridePath, generated.ResolvedModelPath)
+	return append(paths, generated.RootPath, generated.OverridePath, generated.ResolvedModelPath), nil
 }
 
 func cleanRuntimePath(path string) bool {

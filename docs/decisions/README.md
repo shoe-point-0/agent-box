@@ -43,3 +43,4 @@ Each required domain has one owning ADR below. Cross-links describe dependencies
 | [0009](0009-loopback-routing.md) | Accepted | Route declared services through loopback-only Box endpoints |
 | [0010](0010-security-boundaries.md) | Accepted | Bound untrusted workloads with a VM, explicit mounts, and reference-only secrets |
 | [0011](0011-bounded-filesystem-visibility.md) | Accepted (M1 validated) | Bound filesystem visibility to two seconds and forward writable-mount events |
+| [0012](0012-physical-export-projection.md) | Proposed | Separate physical exports from per-service access |

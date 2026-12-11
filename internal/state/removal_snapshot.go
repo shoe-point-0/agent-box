@@ -21,6 +21,7 @@ import (
 	"github.com/shoe-point-0/agent-box/internal/generatedstate"
 	"github.com/shoe-point-0/agent-box/internal/gitstore"
 	"github.com/shoe-point-0/agent-box/internal/lima"
+	"github.com/shoe-point-0/agent-box/internal/mountplan"
 	"github.com/shoe-point-0/agent-box/internal/ownership"
 	"github.com/shoe-point-0/agent-box/internal/repository"
 	"github.com/shoe-point-0/agent-box/internal/toolchain"
@@ -251,12 +252,16 @@ func validComposeRemovalLabels(labels map[string]string, boxID, project, planDig
 }
 
 func validateLimaRemovalSpec(snapshot RemovalSnapshot) error {
+	exports, err := mountplan.RuntimeExports(snapshot.ComposeSpec.Plan)
+	if err != nil {
+		return err
+	}
 	spec := snapshot.LimaSpec
 	if !validToolchainIdentity(snapshot.LimaArtifact, toolchain.Lima) || snapshot.LimaArtifact.Version != lima.SupportedVersion ||
 		spec.BoxID != snapshot.BoxID || spec.RuntimeHost.InstanceName != snapshot.ComposeSpec.Plan.RuntimeHost.InstanceName ||
 		spec.PlanDigest != snapshot.PlanDigest || spec.Generation != snapshot.Generation ||
 		!reflect.DeepEqual(spec.RuntimeHost, snapshot.ComposeSpec.Plan.RuntimeHost) ||
-		!reflect.DeepEqual(spec.Mounts, snapshot.ComposeSpec.Plan.Mounts) ||
+		!reflect.DeepEqual(spec.Mounts, exports) ||
 		!reflect.DeepEqual(spec.PathEvidence, snapshot.LimaPathEvidence) ||
 		!validToolchainIdentity(spec.GuestImage, toolchain.GuestImage) || !cleanAbsolutePath(spec.ImagePath) {
 		return errors.New("save removal ownership snapshot: Lima removal specification is incomplete")

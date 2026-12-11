@@ -19,6 +19,7 @@ import (
 	"github.com/shoe-point-0/agent-box/internal/lima"
 	"github.com/shoe-point-0/agent-box/internal/machine"
 	"github.com/shoe-point-0/agent-box/internal/machinegit"
+	"github.com/shoe-point-0/agent-box/internal/mountplan"
 	"github.com/shoe-point-0/agent-box/internal/paths"
 	plancompiler "github.com/shoe-point-0/agent-box/internal/plan"
 	"github.com/shoe-point-0/agent-box/internal/process"
@@ -149,8 +150,12 @@ func productionMachinePreflight(ctx context.Context, installed installation.Runt
 
 func productionLimaBuilder(store *state.Store, runtime *lima.Adapter, installed installation.Runtime) up.BuildLimaConfig {
 	return func(_ context.Context, attempt up.PreparedAttempt, _ up.GeneratedPlanResult, _ up.GitResult) (up.LimaConfig, error) {
+		exports, err := mountplan.RuntimeExports(attempt.Plan)
+		if err != nil {
+			return up.LimaConfig{}, err
+		}
 		spec := lima.Spec{
-			RuntimeHost: attempt.Plan.RuntimeHost, Mounts: append([]contract.MountPlan(nil), attempt.Plan.Mounts...),
+			RuntimeHost: attempt.Plan.RuntimeHost, Mounts: exports,
 			BoxID: attempt.Plan.BoxID, PlanDigest: attempt.Plan.PlanDigest, Generation: attempt.Generation,
 			GuestImage: installed.Toolchain.GuestImage.Identity(), ImagePath: installed.GuestImagePath,
 		}

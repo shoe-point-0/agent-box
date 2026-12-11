@@ -14,6 +14,7 @@ import (
 	"github.com/shoe-point-0/agent-box/internal/compose"
 	"github.com/shoe-point-0/agent-box/internal/contract"
 	"github.com/shoe-point-0/agent-box/internal/lima"
+	"github.com/shoe-point-0/agent-box/internal/mountplan"
 )
 
 const (
@@ -74,7 +75,7 @@ func Verify(plan contract.Plan, observed Observation) error {
 	if err := compareProjected("guest-mountinfo", expected, guest); err != nil {
 		return err
 	}
-	return verifyContainers(byService, observed.Docker.Containers, observed.ContainerMountInfo)
+	return verifyContainers(expected, byService, observed.Docker.Containers, observed.ContainerMountInfo)
 }
 
 func expectedMounts(planned []contract.MountPlan) ([]expectedMount, map[string][]expectedMount, error) {
@@ -83,30 +84,16 @@ func expectedMounts(planned []contract.MountPlan) ([]expectedMount, map[string][
 	}
 	expected := make([]expectedMount, 0, len(planned))
 	byService := make(map[string][]expectedMount)
-	seenPaths := make(map[string]struct{}, len(planned))
-	for _, mount := range planned {
-		if !cleanAbsolute(mount.Path) {
-			return nil, nil, errors.New("mount path is invalid")
-		}
-		if _, duplicate := seenPaths[mount.Path]; duplicate {
-			return nil, nil, errors.New("mount set contains a duplicate path")
-		}
-		seenPaths[mount.Path] = struct{}{}
-		item := expectedMount{path: mount.Path, writable: mount.Writable}
-		expected = append(expected, item)
-		if len(mount.Services) == 0 {
-			return nil, nil, errors.New("mount has no services")
-		}
-		seenServices := make(map[string]struct{}, len(mount.Services))
-		for _, service := range mount.Services {
-			if service == "" || strings.ContainsAny(service, "\x00\r\n") {
-				return nil, nil, errors.New("mount service is invalid")
-			}
-			if _, duplicate := seenServices[service]; duplicate {
-				return nil, nil, errors.New("mount contains a duplicate service")
-			}
-			seenServices[service] = struct{}{}
-			byService[service] = append(byService[service], item)
+	matrix, err := mountplan.Project(planned)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, mount := range matrix.Exports {
+		expected = append(expected, expectedMount{path: mount.Path, writable: mount.Writable})
+	}
+	for service, grants := range matrix.ByService {
+		for _, mount := range grants {
+			byService[service] = append(byService[service], expectedMount{path: mount.Path, writable: mount.Writable})
 		}
 	}
 	sortMounts(expected)
@@ -132,7 +119,7 @@ func verifyLima(expected []expectedMount, observed []lima.MountObservation) erro
 	return compareExact("lima-config", expected, actual)
 }
 
-func verifyContainers(byService map[string][]expectedMount, containers []compose.ContainerObservation, mountInfo map[string][]byte) error {
+func verifyContainers(roots []expectedMount, byService map[string][]expectedMount, containers []compose.ContainerObservation, mountInfo map[string][]byte) error {
 	if len(containers) == 0 {
 		return failure(MountSetMismatch, "docker-inspect", "project has no containers")
 	}
@@ -167,7 +154,16 @@ func verifyContainers(byService map[string][]expectedMount, containers []compose
 		if err != nil {
 			return err
 		}
-		if err := compareProjected("container-mountinfo", expected, parsed); err != nil {
+		actualKernel := make([]expectedMount, 0)
+		for _, mount := range parsed {
+			for _, root := range roots {
+				if contained(root.path, mount.path) {
+					actualKernel = append(actualKernel, mount)
+					break
+				}
+			}
+		}
+		if err := compareExact("container-mountinfo", expected, actualKernel); err != nil {
 			return err
 		}
 	}
