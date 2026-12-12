@@ -22,6 +22,7 @@ behavior remain unverified by this probe. The [Milestone 5 hardware gate](../../
 - Routes two exact `.abox.localhost` authorities (`alpha.box-a.abox.localhost` and `beta.box-b.abox.localhost`) through one unprivileged `127.0.0.1` listener, failing closed on unknown (`404`) or malformed (`400`) authorities.
 - Strips all caller-supplied `X-Abox-*`, `Forwarded`, and `X-Forwarded-*` headers, preserves the original request authority (including port) in `X-Forwarded-Host`, rebuilds `X-Forwarded-For` and `X-Forwarded-Proto` from the trusted connection, and injects route-derived Box identity headers.
 - Exercises curl, headless Chromium, WebSocket upgrade/echo, SSE framing, streaming request/response delivery, resolver/interface inspection, and controlled proxy bypass checks.
+- The upload diagnostic checks its two known chunks, signaling arrival of the first before the sender finishes. It returns `204 No Content` only for the complete fixture; other inputs get a fixed `400` response. It never returns uploaded bytes.
 
 ## Constraints
 

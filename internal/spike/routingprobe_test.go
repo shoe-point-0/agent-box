@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -64,6 +65,35 @@ func TestRoutingHandlerSelectsExactHostAndRebuildsMetadata(t *testing.T) {
 	handler.ServeHTTP(malformed, malformedRequest)
 	if malformed.Code != http.StatusBadRequest {
 		t.Fatalf("malformed host status = %d, want %d", malformed.Code, http.StatusBadRequest)
+	}
+}
+
+func TestRoutingUploadAcknowledgesOnlyCompleteProbe(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		body string
+		want int
+	}{
+		{"first-second", http.StatusNoContent},
+		{"short", http.StatusBadRequest},
+		{"fir", http.StatusBadRequest},
+		{"first", http.StatusBadRequest},
+		{"first-repeat", http.StatusBadRequest},
+		{"first-second!", http.StatusBadRequest},
+	} {
+		backend := &routingBackend{uploadFirstRead: make(chan struct{}, 1)}
+		w := httptest.NewRecorder()
+		backend.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/upload", strings.NewReader(tc.body)))
+		if w.Code != tc.want {
+			t.Errorf("upload %q: status = %d, want %d", tc.body, w.Code, tc.want)
+		}
+		wantBody := ""
+		if tc.want == http.StatusBadRequest {
+			wantBody = "invalid probe upload\n"
+		}
+		if got := w.Body.String(); got != wantBody {
+			t.Errorf("upload %q: body = %q, want %q", tc.body, got, wantBody)
+		}
 	}
 }
 
