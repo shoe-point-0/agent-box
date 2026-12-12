@@ -29,6 +29,8 @@ const (
 	routingProfileName         = "routing-browser-profile"
 	routingProfileMarker       = ".abox-spike-browser-owner"
 	routingControlHeaderPrefix = "X-Abox-"
+	routingUploadFirst         = "first"
+	routingUploadLast          = "-second"
 )
 
 const (
@@ -389,18 +391,22 @@ func (backend *routingBackend) ServeHTTP(writer http.ResponseWriter, request *ht
 			flusher.Flush()
 		}
 	case "/upload":
-		first := make([]byte, 5)
-		if _, err := io.ReadFull(request.Body, first); err != nil {
-			http.Error(writer, err.Error(), http.StatusBadRequest)
+		var first [len(routingUploadFirst)]byte
+		if _, err := io.ReadFull(request.Body, first[:]); err != nil || string(first[:]) != routingUploadFirst {
+			http.Error(writer, "invalid probe upload", http.StatusBadRequest)
 			return
 		}
-		backend.uploadFirstRead <- struct{}{}
-		rest, err := io.ReadAll(request.Body)
-		if err != nil {
-			http.Error(writer, err.Error(), http.StatusBadRequest)
+		select {
+		case backend.uploadFirstRead <- struct{}{}:
+		default: // The probe only needs one first-read notification.
+		}
+		// One extra byte distinguishes the exact fixture from a longer upload.
+		rest, err := io.ReadAll(io.LimitReader(request.Body, int64(len(routingUploadLast)+1)))
+		if err != nil || string(rest) != routingUploadLast {
+			http.Error(writer, "invalid probe upload", http.StatusBadRequest)
 			return
 		}
-		_, _ = writer.Write(append(first, rest...))
+		writer.WriteHeader(http.StatusNoContent)
 	case "/stream":
 		writer.Header().Set("Content-Type", "application/octet-stream")
 		_, _ = io.WriteString(writer, "first\n")
@@ -535,29 +541,21 @@ func exerciseRoutingProtocols(ctx context.Context, port int, backend *routingBac
 	}
 
 	reader, writer := io.Pipe()
+	defer func() { _ = writer.Close() }()
 	uploadRequest, _ := http.NewRequestWithContext(ctx, http.MethodPost, base+"/upload", reader)
 	uploadRequest.Host = alphaRoutingHost
-	uploadDone := make(chan struct {
-		body string
-		err  error
-	}, 1)
+	uploadDone := make(chan error, 1)
 	go func() {
 		response, requestErr := client.Do(uploadRequest)
-		if requestErr != nil {
-			uploadDone <- struct {
-				body string
-				err  error
-			}{err: requestErr}
-			return
+		if requestErr == nil {
+			_ = response.Body.Close()
+			if response.StatusCode != http.StatusNoContent {
+				requestErr = fmt.Errorf("streaming upload status = %d, want 204", response.StatusCode)
+			}
 		}
-		body, requestErr := io.ReadAll(response.Body)
-		_ = response.Body.Close()
-		uploadDone <- struct {
-			body string
-			err  error
-		}{body: string(body), err: requestErr}
+		uploadDone <- requestErr
 	}()
-	if _, err := io.WriteString(writer, "first"); err != nil {
+	if _, err := io.WriteString(writer, routingUploadFirst); err != nil {
 		return RoutingProtocolResult{}, err
 	}
 	select {
@@ -565,13 +563,12 @@ func exerciseRoutingProtocols(ctx context.Context, port int, backend *routingBac
 	case <-time.After(2 * time.Second):
 		return RoutingProtocolResult{}, errors.New("backend did not receive the first request chunk before upload completion")
 	}
-	if _, err := io.WriteString(writer, "-second"); err != nil {
+	if _, err := io.WriteString(writer, routingUploadLast); err != nil {
 		return RoutingProtocolResult{}, err
 	}
 	_ = writer.Close()
-	uploadResult := <-uploadDone
-	if uploadResult.err != nil || uploadResult.body != "first-second" {
-		return RoutingProtocolResult{}, fmt.Errorf("streaming upload response = %q, error = %v", uploadResult.body, uploadResult.err)
+	if err := <-uploadDone; err != nil {
+		return RoutingProtocolResult{}, err
 	}
 
 	streamRequest, _ := http.NewRequestWithContext(ctx, http.MethodGet, base+"/stream", nil)
